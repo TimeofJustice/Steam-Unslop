@@ -17,6 +17,7 @@ import {
 import { SCAN_MARGIN, requestScan } from "./main.js";
 import { rememberShownGame } from "./shown.js";
 import { redrawOnRatingChange } from "./refresh.js";
+import { undecorateRevealed } from "./hover.js";
 
 /* Screenshots and trailers outside of game links, e.g. the large preview of the discovery queue.
    Steam serves them from URLs with the app id (/steam/apps/<id>/ss_*.jpg, /store_trailers/<id>/),
@@ -282,4 +283,5 @@ export function revealAppId(appId) {
   }
 
   removeMediaInfoBox(appId);
+  undecorateRevealed(appId);
 }

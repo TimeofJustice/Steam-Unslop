@@ -286,3 +286,22 @@ test("the issue form matches the fields the dialog fills in", async () => {
     );
   }
 });
+
+test("carousel slides with background art are blurred, also before their art is set", async () => {
+  const slide = (id, style) =>
+    `<a id="s${id}" class="store_main_capsule" data-r="0,0,1200,480" href="https://store.steampowered.com/app/${id}/">` +
+    `<div class="capsule capsule_image_ctn main_capsule" data-r="0,0,840,480"${style}></div><div class="info" data-r="840,0,360,480">Name</div></a>`;
+  const w = page({
+    html:
+      slide(111, ' style="background-image: url(https://x/steam/apps/111/cap.jpg)"') +
+      slide(222, ""),
+  });
+  await start(w, {
+    111: entry(["art"], { name: "AI Game" }),
+    222: entry(["art"], { name: "Other AI Game" }),
+  });
+  await sleep(50);
+
+  assert.ok(w.document.getElementById("s111").classList.contains("unslop-blur"));
+  assert.ok(w.document.getElementById("s222").classList.contains("unslop-blur"));
+});

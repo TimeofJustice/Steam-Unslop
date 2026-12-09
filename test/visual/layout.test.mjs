@@ -216,3 +216,88 @@ test("turning the pages of several games keeps the dialog height", async () => {
 
   assert.equal(new Set(heights).size, 1, `heights ${heights}`);
 });
+
+test("cards keep their price readable: the overlay covers only the art, rows stay covered", async () => {
+  const page = await storePage(
+    `<a id="card" href="https://store.steampowered.com/app/111/" style="display:block;width:230px;margin-bottom:8px">
+        <div class="capsule"><img style="display:block;width:230px;height:130px"><video style="display:block;width:300px;height:150px"></video></div>
+        <div class="price" style="height:28px;text-align:right">19,99 EUR</div></a>
+      <a id="similar" class="similarapp" href="https://store.steampowered.com/app/222/" style="display:inline-block;width:168px;vertical-align:top">
+        <img style="display:block;width:130px;height:49px"><br>
+        24 hrs on record</a>
+      <a id="row" href="https://store.steampowered.com/app/333/" style="display:flex;width:830px;height:87px">
+        <img style="display:block;width:231px;height:87px"><div style="flex:1">Name and tags</div></a>`,
+    {
+      cache: {
+        111: entry(["art", "model"]),
+        222: entry(["art", "model"]),
+        333: entry(["art", "model"]),
+      },
+    },
+  );
+  const seen = await page.evaluate(() =>
+    ["card", "similar", "row"].map(id => {
+      const link = document.getElementById(id);
+      const rect = element => element.getBoundingClientRect().toJSON();
+      const price = link.querySelector(".price");
+      return {
+        overlay: rect(link.querySelector(".unslop-overlay")),
+        image: rect(link.querySelector("img")),
+        link: rect(link),
+        priceFilter: price && getComputedStyle(price).filter,
+        imageFilter: getComputedStyle(link.querySelector("img")).filter,
+      };
+    }),
+  );
+  const [card, similar, row] = seen;
+  const near = (first, second) => Math.abs(first - second) <= 1;
+
+  for (const [name, tile] of [
+    ["card", card],
+    ["similar", similar],
+  ]) {
+    assert.ok(tile.link.height > tile.image.height + 10, `${name}: more than the art in the link`);
+    assert.ok(near(tile.overlay.top, tile.image.top), `${name}: overlay starts at the art`);
+    assert.ok(near(tile.overlay.left, tile.image.left), `${name}: overlay left`);
+    assert.ok(near(tile.overlay.width, tile.image.width), `${name}: overlay width`);
+    assert.ok(near(tile.overlay.height, tile.image.height), `${name}: overlay height`);
+    assert.match(tile.imageFilter, /blur/, `${name}: art blurred`);
+  }
+  assert.equal(card.priceFilter, "none", "the price is not blurred");
+  assert.ok(similar.link.width > similar.image.width + 10, "the link is wider than the art");
+
+  assert.ok(
+    near(row.overlay.width, row.link.width),
+    "a row with text beside the art stays covered",
+  );
+  assert.ok(near(row.overlay.height, row.link.height));
+});
+
+test("discovery queue: the trailer's play sign hides under the info, a narrow cover keeps its level whole", async () => {
+  const page = await storePage(
+    `<div id="player" style="position:relative;width:864px;height:486px">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/111/capsule_616x353.jpg" style="display:block;width:864px;height:486px">
+        <div id="play" tabindex="0" style="position:absolute;left:400px;top:230px;z-index:60"><svg width="50" height="25"><path d="M0 0h50v25H0z"></path></svg></div>
+        <div id="label"><span>Trailer preview</span> | Game</div></div>
+      <a id="cover" href="https://store.steampowered.com/app/111/" style="display:block;width:86px;height:128px">
+        <img style="display:block;width:86px;height:128px"></a>`,
+    { cache: { 111: entry([], { hints: ["upscale"] }) } },
+  );
+  await page.waitForTimeout(300);
+  const seen = await page.evaluate(() => {
+    const cover = document.querySelector("#cover .unslop-overlay");
+    const level = cover.querySelector(".unslop-level");
+    return {
+      info: !!document.querySelector("#player .unslop-mediainfo"),
+      play: getComputedStyle(document.getElementById("play")).visibility,
+      label: getComputedStyle(document.getElementById("label")).visibility,
+      unsure: getComputedStyle(cover.querySelector(".unslop-unsure")).display,
+      levelFits: level.getBoundingClientRect().right <= cover.getBoundingClientRect().right + 1,
+    };
+  });
+  assert.ok(seen.info, "the trailer gets the info");
+  assert.equal(seen.play, "hidden");
+  assert.equal(seen.label, "visible", "text next to the trailer stays");
+  assert.equal(seen.unsure, "none");
+  assert.ok(seen.levelFits, "the level is not cut off");
+});

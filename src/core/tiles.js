@@ -20,14 +20,18 @@ export function capsuleNameOf(element) {
   return (name || "").trim();
 }
 
-// A tile is a link with a real image, not just a small icon such as a platform logo.
+/* A tile is a link with a real image, not just a small icon such as a platform logo. Some
+   capsules, like the main carousel of the store front, show their art as background images,
+   which they only set shortly before a slide comes in; their image box counts already. */
 export function hasCapsuleImage(link) {
-  for (const image of link.querySelectorAll("img")) {
+  const images = link.querySelectorAll('img, [style*="background-image"], .capsule_image_ctn');
+  for (const image of images) {
     const width = image.getBoundingClientRect().width;
     if (width >= 40) return true;
 
     // Not laid out yet.
-    const looksLikeIcon = /icon|platform/i.test(`${image.src} ${image.className}`);
+    const source = image.tagName === "IMG" ? image.src : image.style.backgroundImage;
+    const looksLikeIcon = /icon|platform/i.test(`${source} ${image.className}`);
     if (!width && !looksLikeIcon) return true;
   }
   return false;
@@ -196,6 +200,7 @@ export function unblurTile(link) {
 
   delete link.dataset.unslopShown;
   delete link.dataset.unslopPlain;
+  delete link.dataset.unslopCard;
 }
 
 /* Tiles covered by a hover card cannot offer usable buttons. When hovering shows a card of the
@@ -510,6 +515,80 @@ export function removeInfoSign(link) {
 // Hovering opens a card and changes its largest image, so its links place the sign again.
 export function placeInfoSigns(link) {
   for (const twin of shownCardOf(link).twins) addInfoSign(twin);
+}
+
+/* Cards: the art spans (nearly) the whole width and a price or play time sits below or above
+   it. There the overlay covers only the art and only images are blurred (data-unslop-card), so
+   the price stays readable. Rows with text beside the art keep the overlay on the whole tile.
+   Measured on every scan, as images get their size only when loaded. */
+const CARD_MIN_ART_WIDTH = 0.6;
+const CARD_MIN_OTHER_HEIGHT = 12;
+const CARD_MIN_ART_HEIGHT = 30;
+const OVERLAY_BOX = ["left", "top", "width", "height", "right", "bottom"];
+
+/* The art is an image. Videos are left out: microtrailers start on hover and, when held, keep a
+   size of their own that has nothing to do with the card. */
+const ART_SELECTOR = 'img, [style*="background-image"]';
+
+function largestMediaBounds(link) {
+  let largest = null;
+
+  for (const media of link.querySelectorAll(ART_SELECTOR)) {
+    if (media.closest(".unslop-overlay")) continue;
+
+    const bounds = media.getBoundingClientRect();
+    if (!largest || bounds.width * bounds.height > largest.width * largest.height) {
+      largest = bounds;
+    }
+  }
+  return largest?.width && largest.height ? largest : null;
+}
+
+function cardArtBounds(link, overlay) {
+  const tile = overlay.parentElement.getBoundingClientRect();
+  const art = largestMediaBounds(link);
+
+  const isCard =
+    !!art &&
+    art.width >= tile.width * CARD_MIN_ART_WIDTH &&
+    art.height >= CARD_MIN_ART_HEIGHT &&
+    tile.height - art.height >= CARD_MIN_OTHER_HEIGHT;
+  return isCard ? { art, tile } : null;
+}
+
+function placeOverlay(link, overlay, card) {
+  link.toggleAttribute("data-unslop-card", !!card);
+  if (!overlay) return;
+
+  if (!card) {
+    for (const side of OVERLAY_BOX) overlay.style[side] = "";
+    return;
+  }
+
+  const { art, tile } = card;
+  Object.assign(overlay.style, {
+    left: `${art.left - tile.left}px`,
+    top: `${art.top - tile.top}px`,
+    width: `${art.width}px`,
+    height: `${art.height}px`,
+    right: "auto",
+    bottom: "auto",
+  });
+}
+
+export function fitOverlaysToArt() {
+  const blurIsOff = document.documentElement.hasAttribute("data-unslop-no-blur");
+
+  for (const link of document.querySelectorAll("a.unslop-blur, a[data-unslop-card]")) {
+    const overlay = overlayOf(link);
+    const fits =
+      !blurIsOff &&
+      link.classList.contains("unslop-blur") &&
+      overlay?.classList.contains("unslop-mode-full") &&
+      !overlay.classList.contains("unslop-sign");
+
+    placeOverlay(link, overlay, fits ? cardArtBounds(link, overlay) : null);
+  }
 }
 
 // Rebuilds the overlays and signs, e.g. after the excluded kinds of use changed.
