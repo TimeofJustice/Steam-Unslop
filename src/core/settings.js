@@ -8,6 +8,7 @@ import { releasePageGateIfAllowed } from "./dialog.js";
 import { scan, start } from "./main.js";
 import { refreshOverlays } from "./tiles.js";
 import { redrawRatings } from "./refresh.js";
+import { holdPreviews } from "./trailers.js";
 
 /* User settings.
    minLevel:   games rated below it are not blurred (0 blurs every disclosure).
@@ -59,6 +60,7 @@ function normalizeSettings(saved) {
 function applyToPage() {
   setExcludedTags(settings.ignoreTags);
   document.documentElement?.toggleAttribute("data-unslop-no-blur", !settings.blur);
+  holdPreviews(settings.pauseTrailers);
 }
 
 export function loadSessionSettings() {

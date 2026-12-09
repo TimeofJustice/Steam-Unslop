@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.2
+
+- The main carousel of the store front is blurred again; Steam now shows its art as background
+  images, which it only sets when a slide comes in.
+- Preview videos of AI games, such as the trailer in the preview next to "Popular New Releases"
+  or the carousel's microtrailers, no longer start on hover while they are blurred. They follow
+  the "stop trailers" setting.
+- "Show" on a game in a tab list such as "Popular New Releases" now also reveals its preview
+  next to the list right away, instead of only after looking at another game.
+- Cards with the price or play time below the cover, as in "Recommended based on the games you
+  play", the sales and "Similar to games you've played", are covered and blurred only on the
+  cover; the price stays readable. Rows with text beside the cover stay covered as a whole.
+- In the discovery queue the trailer's play sign no longer sits on the info of an AI game, and
+  narrow covers no longer cut off the level.
+- The rating in Steam's light game hover sits on a dark band, so levels like "Unclear" are
+  readable there.
+
 ## 2.0.1
 
 - Links to GitHub (report a wrong rating, star the project, the author) are real links. In the

@@ -52,6 +52,16 @@
   filter: blur(14px) grayscale(0.6) brightness(0.8);
   clip-path: inset(0);
 }
+/* Cards (art with a price or play time below, see fitOverlaysToArt): only the art is blurred. */
+.unslop-blur[data-unslop-card] > *:not(.unslop-overlay),
+.unslop-blur[data-unslop-card] > [data-unslop-tile-host] > *:not(.unslop-overlay) {
+  filter: none;
+  clip-path: none;
+}
+.unslop-blur[data-unslop-card] :is(img, video, [style*="background-image"]) {
+  filter: blur(14px) grayscale(0.6) brightness(0.8);
+  clip-path: inset(0);
+}
 
 /* Waiting for the rating, other media of a blurred game, and links not checked yet (hold).
    Friend avatars stay sharp. */
@@ -110,6 +120,13 @@ html[data-unslop-hold-page] body {
 .unslop-overlay:hover,
 .unslop-mediainfo:hover {
   background: linear-gradient(180deg, rgba(23, 26, 33, 0.62), rgba(23, 26, 33, 0.9));
+}
+/* Icon-only buttons next to a blurred medium, such as the play sign of the discovery queue's
+   trailer, would sit on the info; "Show" brings them back. */
+html:not([data-unslop-no-blur])
+  :has(> .unslop-mediainfo)
+  > :not(.unslop-mediainfo):has(> svg:only-child):not(:has(img, video)) {
+  visibility: hidden;
 }
 .unslop-box {
   width: 100%;
@@ -172,9 +189,11 @@ html[data-unslop-hold-page] body {
     flex: none;
   }
 }
+/* The "?" of an uncertain rating stays in the tooltip and the reason dialog. */
 @container (max-width: 150px) {
   .unslop-box .unslop-btn[data-tile-action="why"],
-  .unslop-box .unslop-meter {
+  .unslop-box .unslop-meter,
+  .unslop-box .unslop-unsure {
     display: none;
   }
 }
@@ -1349,7 +1368,9 @@ html[data-unslop-page] body > *:not(.unslop-modal) {
   gap: 6px;
   margin: 6px 0;
   padding: 5px 8px;
-  background: var(--u-shade);
+  /* Solid, as Steam's game hover is light: the level colors are made for dark ground. */
+  background: var(--u-surface);
+  border-radius: var(--u-radius);
   color: var(--u-text);
   font-size: 12px;
   line-height: normal;

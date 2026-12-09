@@ -41,7 +41,12 @@ import { enableCopyButtons } from "./links.js";
 import { NEWS_KEY, loadNews } from "./news.js";
 import { showWishlistOverview } from "./wishlist-overview.js";
 import { wasShownRecently } from "./shown.js";
-import { decideTrailers, holdTrailersUntilRated, stopAutoplayingVideos } from "./trailers.js";
+import {
+  decideTrailers,
+  holdTrailersUntilRated,
+  pauseHeldPreviews,
+  stopAutoplayingVideos,
+} from "./trailers.js";
 import { preloadCartRatings, watchCheckout } from "./cart.js";
 import {
   bundleIdOf,
@@ -57,6 +62,7 @@ import {
   addInfoSign,
   arrangeOverlays,
   blurTile,
+  fitOverlaysToArt,
   hasCapsuleImage,
   hoverTileShapes,
   isHoverTile,
@@ -249,6 +255,7 @@ export function scan() {
   for (const link of document.querySelectorAll(TILE_LINK_SELECTOR)) scanLink(link, pageAppId);
 
   checkWaitingTiles();
+  fitOverlaysToArt();
   scanMedia();
   ensureNavButton();
   countPageForStar();
@@ -257,6 +264,7 @@ export function scan() {
   const hoverIsActive =
     recentHover() || document.querySelector('[data-unslop-hover], [id^="hover_app_"]');
   if (hoverIsActive) decorateHovers();
+  pauseHeldPreviews();
 }
 
 function injectStyles() {

@@ -16,6 +16,32 @@ export function decideTrailers(hold) {
   document.documentElement.dataset[TRAILER_STATE] = hold ? "hold" : "allow";
 }
 
+/* Preview videos elsewhere (store carousels, the preview pane of tab lists) are held while they
+   are blurred as media of an AI game, and wait while the rating is still loading. The guard reads
+   these selectors; <html data-unslop-hold-previews> follows the "stop trailers" setting. */
+export const HELD_VIDEO_SELECTOR =
+  ".unslop-gmedia, .unslop-hoverblur:not([data-unslop-wait]), .unslop-blur:not([data-unslop-shown])";
+export const WAITING_VIDEO_SELECTOR =
+  ".unslop-gwait, .unslop-wait, .unslop-hoverblur[data-unslop-wait]";
+
+export function holdPreviews(hold) {
+  document.documentElement?.toggleAttribute("data-unslop-hold-previews", hold);
+}
+
+// Steam may have started a preview before it was blurred.
+export function pauseHeldPreviews() {
+  if (!document.documentElement.hasAttribute("data-unslop-hold-previews")) return;
+
+  for (const video of document.querySelectorAll("video")) {
+    if (video.paused || !video.closest(HELD_VIDEO_SELECTOR)) continue;
+    try {
+      video.pause();
+    } catch {
+      // No media support.
+    }
+  }
+}
+
 // Videos that start by their autoplay attribute call no play(); they are stopped here.
 export function stopAutoplayingVideos() {
   for (const video of document.querySelectorAll("video[autoplay]")) {

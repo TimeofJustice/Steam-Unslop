@@ -76,3 +76,49 @@ test("pages without a decision play as usual", async () => {
   await trailerOf(w).play();
   assert.equal(w.plays, 1);
 });
+
+function previewPage(className, holdPreviews = true) {
+  const dom = new JSDOM(
+    `<html${holdPreviews ? " data-unslop-hold-previews" : ""}><body><div class="tab_preview ${className}"><video id="preview"></video></div></body></html>`,
+    { runScripts: "outside-only", url: "https://store.steampowered.com/" },
+  );
+  const w = dom.window;
+  w.plays = 0;
+  w.HTMLMediaElement.prototype.play = function () {
+    w.plays++;
+    return Promise.resolve();
+  };
+  w.eval(GUARD);
+  return w;
+}
+
+const previewOf = w => w.document.getElementById("preview");
+
+test("a blurred preview video of an AI game does not start on hover", async () => {
+  const w = previewPage("unslop-hoverblur");
+
+  await assert.rejects(previewOf(w).play(), error => error.name === "NotAllowedError");
+  assert.equal(w.plays, 0);
+});
+
+test("a preview waits for its rating and plays when the game is no AI game", async () => {
+  const w = previewPage("unslop-hoverblur");
+  const pane = previewOf(w).parentElement;
+  pane.dataset.unslopWait = "1";
+
+  const start = previewOf(w).play();
+  await sleep(150);
+  assert.equal(w.plays, 0, "still waiting");
+
+  pane.classList.remove("unslop-hoverblur");
+  delete pane.dataset.unslopWait;
+  await start;
+  assert.equal(w.plays, 1);
+});
+
+test("blurred previews play when stopping trailers is turned off", async () => {
+  const w = previewPage("unslop-hoverblur", false);
+
+  await previewOf(w).play();
+  assert.equal(w.plays, 1);
+});

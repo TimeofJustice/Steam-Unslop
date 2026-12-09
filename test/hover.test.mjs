@@ -58,3 +58,30 @@ for (const withId of [true, false]) {
     assert.ok(!p1.closest(".unslop-hoverblur"), "previous preview is cleaned up");
   });
 }
+
+test("Show on a tab list row also reveals its preview pane right away", async () => {
+  const w = page({
+    url: "https://store.steampowered.com/",
+    html: `
+    <div>
+      <a class="tab_row_item" id="r1" href="https://store.steampowered.com/app/111/"><img src="a.jpg"><div class="tab_item_name">Wing Commander</div></a>
+    </div>
+    <div id="tab_preview_container">
+      <div class="tab_preview focus"><h2>Wing Commander</h2><img src="s1.jpg"><video></video></div>
+    </div>`,
+  });
+  await start(w, { 111: entry(["art"], { name: "Wing Commander" }) });
+  const d = w.document;
+
+  hover(w, "#r1 .tab_item_name");
+  await sleep(400);
+  assert.ok(d.querySelector(".unslop-hoverblur"), "preview is blurred first");
+
+  d.querySelector('#r1 [data-tile-action="show"]').click();
+  await sleep(50);
+  assert.equal(d.querySelectorAll(".unslop-hoverblur, .unslop-hoverinfo").length, 0);
+
+  // Later checks while the row is still hovered keep it revealed.
+  await sleep(1300);
+  assert.equal(d.querySelectorAll(".unslop-hoverblur, .unslop-hoverinfo").length, 0);
+});

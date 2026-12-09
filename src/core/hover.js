@@ -13,6 +13,8 @@ import {
 } from "./tiles.js";
 import { redrawOnRatingChange } from "./refresh.js";
 import { checkHoveredLink } from "./main.js";
+import { pauseHeldPreviews } from "./trailers.js";
+import { revealedAppIds } from "./media.js";
 
 /* Hover popovers and preview panes get the AI info inserted and their images blurred. Steam has
    the classic #hover_app_<id>, tab list preview panes and newer React popovers without stable
@@ -97,7 +99,15 @@ function decorate(popover, appId, name) {
   else popover.prepend(infoBox);
 }
 
-const isRevealed = appId => hovered?.appId === appId && hovered.link.dataset.unslopShown;
+// "Show" on a tile or a medium reveals the game everywhere on the page, its previews too.
+const isRevealed = appId =>
+  revealedAppIds.has(appId) || (hovered?.appId === appId && !!hovered.link.dataset.unslopShown);
+
+export function undecorateRevealed(appId) {
+  for (const popover of document.querySelectorAll("[data-unslop-hover]")) {
+    if (popover.dataset.unslopHover === appId) undecorate(popover);
+  }
+}
 
 function updatePopover(popover, appId) {
   if (isVisible(popover) && !isRevealed(appId)) decorate(popover, appId);
@@ -133,7 +143,7 @@ function unknownPopovers() {
 
 // Whether a popover without stable markup belongs to the hovered game.
 function belongsToHover(popover, hover, allPopovers) {
-  if (!hover || hover.link.dataset.unslopShown || !hover.name) return false;
+  if (!hover || isRevealed(hover.appId) || !hover.name) return false;
   if (!isVisible(popover) || popover.contains(hover.link) || hover.link.contains(popover)) {
     return false;
   }
@@ -176,9 +186,12 @@ export function decorateHovers() {
     }
 
     const decoratedFor = popover.dataset.unslopHover;
-    const isStale = !hover || decoratedFor !== hover.appId || !isVisible(popover);
+    const isStale =
+      !hover || decoratedFor !== hover.appId || !isVisible(popover) || isRevealed(decoratedFor);
     if (decoratedFor && isStale) undecorate(popover);
   }
+
+  pauseHeldPreviews();
 }
 
 // Popovers appear with a delay, so they are checked a few times after a game link is hovered.
