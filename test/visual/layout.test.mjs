@@ -488,3 +488,67 @@ test("Steam's options button moves to the bottom and its banner up, as far from 
   assert.equal(rects.row.bottom - rects.button.bottom, 5, "at the bottom of the tile");
   assert.ok(rects.sign.top >= rects.flag.bottom, "the sign is below the banner");
 });
+
+test("the sign moves below Steam's newer banners, which have no stable class", async () => {
+  // A search suggestion as Steam renders it now, with its wishlist banner.
+  const page = await storePage(
+    `<div style="width:420px;background:#3d4450;padding:8px">
+      <a class="QHiQcR8jG10-" href="https://store.steampowered.com/app/111/" style="display:flex;position:relative;gap:12px;height:57px">
+        <div class="Jhq3hD97Ms8-"><img style="display:block;width:148px;height:57px"></div>
+        <div>Game</div>
+        <div class="UcrgejVf5aA-"><svg></svg><div>ON YOUR WISHLIST</div></div></a></div>
+    <style>
+      /* Steam's rules for the folded banner in the suggestions. */
+      .UcrgejVf5aA- { position: absolute; left: 0; top: 18px; display: flex; align-items: center; height: 18px; padding-left: 4px; overflow: hidden; background: #d3deea; font-size: 10px; }
+      .UcrgejVf5aA- > svg { width: 12px; height: 12px; margin-right: 4px; }
+      .UcrgejVf5aA- > div { width: 0; min-width: 0; white-space: nowrap; }
+    </style>`,
+    { cache: { 111: entry(["transl"]) }, settings: { minLevel: 2 } },
+  );
+  await page.waitForTimeout(1500);
+  const seen = await page.evaluate(() => {
+    const image = document.querySelector("img").getBoundingClientRect();
+    const banner = document.querySelector(".UcrgejVf5aA-").getBoundingClientRect();
+    const sign = document.querySelector(".unslop-sign").getBoundingClientRect();
+    return {
+      bannerTop: banner.top - image.top,
+      gap: sign.top - banner.bottom,
+      width: banner.width,
+    };
+  });
+  assert.deepEqual(
+    seen,
+    { bannerTop: 5, gap: 4, width: 18 },
+    "the banner moves up, as wide as the folded sign, and the sign sits below it",
+  );
+});
+
+test("a sign on a trailer laid out in an outer box does not move the trailer", async () => {
+  // The wishlist: Steam puts the trailer into an empty box and places it over the capsule.
+  const page = await storePage(
+    `<a href="https://store.steampowered.com/app/111/" style="display:block;margin-top:80px;width:300px">
+      <div id="art" style="position:relative;width:300px;height:140px">
+        <div id="box"><video style="position:absolute;left:-20px;top:-40px;width:340px;height:200px;background:#333"></video></div>
+        <img style="display:block;width:300px;height:140px"></div></a>`,
+    { cache: { 111: entry(["transl"]) }, settings: { minLevel: 2 } },
+  );
+  const videoTop = () =>
+    page.evaluate(() => {
+      const video = document.querySelector("video").getBoundingClientRect();
+      return Math.round(video.top - document.querySelector("#art").getBoundingClientRect().top);
+    });
+  const before = await videoTop();
+  await page.hover("img");
+  await page.waitForTimeout(1500);
+  assert.equal(await videoTop(), before, "the trailer stays where Steam put it");
+  const offset = await page.evaluate(() => {
+    const sign = document.querySelector(".unslop-sign").getBoundingClientRect();
+    const video = document.querySelector("video").getBoundingClientRect();
+    return { left: sign.left - video.left, top: sign.top - video.top };
+  });
+  assert.deepEqual(offset, { left: 0, top: 6 }, "the sign sits on the trailer's corner");
+  assert.equal(
+    await page.evaluate(() => document.querySelector("#box").dataset.unslopHost),
+    undefined,
+  );
+});

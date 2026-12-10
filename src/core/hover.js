@@ -9,6 +9,7 @@ import {
   capsuleNameOf,
   learnHoverTile,
   placeInfoSigns,
+  placeSignsBelowFlags,
   ratingInfoHTML,
 } from "./tiles.js";
 import { redrawOnRatingChange } from "./refresh.js";
@@ -198,6 +199,8 @@ export function decorateHovers() {
     if (needsArranging) arrangeOverlays(mainLink, true);
     const hasSign = hover.link.dataset.unslopShown || hover.link.dataset.unslopSigned;
     if (hasSign) placeInfoSigns(hover.link);
+    // A trailer that shows on hover may reach past the capsule; the sign follows its edge.
+    if (hasSign) placeSignsBelowFlags();
   }
 
   const popovers = unknownPopovers();

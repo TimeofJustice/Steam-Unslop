@@ -13,6 +13,11 @@
 - Steam's "..." options button moves to the bottom of the tile. At the top it covered Steam's
   own wishlist and library banners; they move up into its place, as far from the top as the
   button is from the bottom.
+- The sign also moves below Steam's newer banners, such as the wishlist one in the search
+  suggestions, which have no stable class name. Those banners move up the same way, and folded
+  they are as wide as the folded sign.
+- Wishlist: the trailer on hover is no longer moved up by the sign, and the sign sits on the
+  trailer's corner while it plays.
 - With blurring off, a game's sign looks the same whatever the minimum level: it always sits on
   the capsule, also in search rows and suggestions, instead of reaching over the title.
 - The sign in the search suggestions shows its whole level; tags give way first.

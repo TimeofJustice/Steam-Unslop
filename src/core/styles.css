@@ -1575,7 +1575,7 @@ html[data-unslop-no-blur] .unslop-mode-actions {
    width. The box is cut and the sign casts the shadow, as a cut element loses its own shadow. */
 :is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign) {
   /* Below Steam's own banners such as the wishlist one; placeSignsBelowFlags sets the top. */
-  inset: var(--unslop-top, 6px) auto auto 0 !important;
+  inset: var(--unslop-top, 6px) auto auto var(--unslop-left, 0) !important;
   /* As wide as its content: a short level without tags leaves no empty space. */
   min-width: 0;
   border-radius: 0;
@@ -1634,6 +1634,15 @@ a:is(:hover, :focus-visible)
   > .unslop-ai {
   background: var(--u-high);
 }
+/* Steam's newer banners (marked in tiles.js, their classes are generated) fold to their icon, 20px
+   wide; with less room around the icon they are as wide as the folded sign below them. */
+[data-unslop-banner] {
+  padding-inline-start: 3px !important;
+}
+[data-unslop-banner] > svg {
+  margin-inline-end: 3px !important;
+}
+
 /* Steam's "..." options button sits at the top and covers its own banners there; it moves to the
    bottom of the tile, and the banners move up into its place, as far from the top as the button
    is from the bottom. The sign below them follows. */
