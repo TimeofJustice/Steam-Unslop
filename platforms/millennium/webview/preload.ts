@@ -43,12 +43,39 @@ function saveLocal(key: string, value: unknown) {
   }
 }
 
-async function loadSettings(): Promise<unknown> {
+/* The settings are kept in both places with the time they were saved (savedAt), and the newer
+   copy wins: a plugin config that could not be written or comes back empty never undoes a
+   change. The settings panel stamps its changes the same way. */
+type StoredSettings = { savedAt?: number } & Record<string, unknown>;
+
+const settingsOrNull = (value: unknown): StoredSettings | null =>
+  value && typeof value === "object" && Object.keys(value).length
+    ? (value as StoredSettings)
+    : null;
+
+async function loadPluginSettings(): Promise<StoredSettings | null> {
   try {
-    return (await pluginConfig.get(PLUGIN_NAME, CONFIG_KEY)) ?? loadLocal(SETTINGS_KEY);
+    return settingsOrNull(await pluginConfig.get(PLUGIN_NAME, CONFIG_KEY));
   } catch {
-    return loadLocal(SETTINGS_KEY);
+    return null;
   }
+}
+
+async function loadSettings(): Promise<unknown> {
+  const local = settingsOrNull(loadLocal(SETTINGS_KEY));
+  const plugin = await loadPluginSettings();
+  if (!local || !plugin) return plugin || local;
+
+  return (local.savedAt ?? 0) > (plugin.savedAt ?? 0) ? local : plugin;
+}
+
+function saveSettings(value: unknown) {
+  const stamped = { ...(value as object), savedAt: Date.now() };
+  saveLocal(SETTINGS_KEY, stamped);
+
+  pluginConfig
+    .set(PLUGIN_NAME, CONFIG_KEY, stamped)
+    .catch(error => console.warn("Steam Unslop: settings not saved to the plugin config", error));
 }
 
 const storage = {
@@ -56,8 +83,8 @@ const storage = {
     key === SETTINGS_KEY ? loadSettings() : loadLocal(key),
 
   save: async (key: string, value: unknown) => {
-    saveLocal(key, value);
-    if (key === SETTINGS_KEY) pluginConfig.set(PLUGIN_NAME, CONFIG_KEY, value).catch(() => {});
+    if (key === SETTINGS_KEY) saveSettings(value);
+    else saveLocal(key, value);
   },
 
   remove: async (keys: string[]) => keys.forEach(key => localStorage.removeItem(key)),

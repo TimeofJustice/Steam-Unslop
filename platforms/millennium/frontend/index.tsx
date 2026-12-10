@@ -17,9 +17,12 @@ const texts = STRINGS[clientLanguage.startsWith("de") ? "de" : "en"];
 const BEHAVIORS = ["blur", "gatePages", "warnCart", "pauseTrailers"] as const;
 type Behavior = (typeof BEHAVIORS)[number];
 
-type Settings = { minLevel?: number; ignoreTags?: string[]; allow?: unknown[] } & Partial<
-  Record<Behavior, boolean>
->;
+type Settings = {
+  minLevel?: number;
+  ignoreTags?: string[];
+  allow?: unknown[];
+  savedAt?: number;
+} & Partial<Record<Behavior, boolean>>;
 
 function SettingsPanel() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -33,11 +36,14 @@ function SettingsPanel() {
 
   if (!settings) return null;
 
-  // The other settings (exceptions, always shown games) are kept.
+  // The other settings (exceptions, always shown games) are kept. savedAt lets the store pages
+  // tell this change from an older copy of their own.
   const saveChange = (change: Settings) => {
-    const nextSettings = { ...settings, ...change };
+    const nextSettings = { ...settings, ...change, savedAt: Date.now() };
     setSettings(nextSettings);
-    pluginConfig.set(PLUGIN_NAME, CONFIG_KEY, nextSettings);
+    pluginConfig
+      .set(PLUGIN_NAME, CONFIG_KEY, nextSettings)
+      .catch(error => console.warn("Steam Unslop: settings not saved", error));
   };
 
   const levelOptions = texts.minLevelOptions.map((label, level) => ({ data: level, label }));

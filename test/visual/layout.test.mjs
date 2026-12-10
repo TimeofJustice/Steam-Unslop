@@ -301,3 +301,190 @@ test("discovery queue: the trailer's play sign hides under the info, a narrow co
   assert.equal(seen.unsure, "none");
   assert.ok(seen.levelFits, "the level is not cut off");
 });
+
+test("the sign on a search suggestion's small capsule shows its whole level, nothing cut off", async () => {
+  const page = await storePage(
+    `<div style="width:380px;background:#3d4450;padding:8px">
+      <a href="https://store.steampowered.com/app/111/" style="display:flex;gap:12px;height:57px;align-items:center;color:#fff">
+        <div style="position:relative"><img style="display:block;width:148px;height:57px"></div>
+        <span>Game</span></a></div>`,
+    {
+      cache: { 111: entry(["transl"], { hints: ["upscale"] }) },
+      settings: { minLevel: 0, ignoreTags: ["transl"] },
+      // German, as its "Ausgenommen" is the longest level name.
+      language: "de",
+    },
+  );
+  await page.waitForTimeout(500);
+  const seen = await page.evaluate(() => {
+    const sign = document.querySelector(".unslop-sign");
+    if (!sign) return null;
+    const edge = sign.getBoundingClientRect().right;
+    const name = sign.querySelector(".unslop-level b");
+    const shown = [...sign.querySelectorAll(".unslop-level > *, .unslop-tags > em")].filter(
+      element => element.getClientRects().length && !element.hidden,
+    );
+    return {
+      text: name.textContent,
+      whole: name.scrollWidth <= name.clientWidth,
+      cut: shown
+        .filter(element => element.getBoundingClientRect().right > edge + 0.5)
+        .map(element => element.textContent),
+      inside: edge <= document.querySelector("img").getBoundingClientRect().right,
+    };
+  });
+  assert.ok(seen, "the not blurred AI game has a sign");
+  assert.ok(seen.whole, `"${seen.text}" is not shortened`);
+  assert.deepEqual(seen.cut, [], "nothing runs past the sign");
+  assert.ok(seen.inside, "the sign stays on the capsule");
+});
+
+test("with blurring off a search suggestion's sign looks the same whether its level is blurred or not", async () => {
+  const signAt = async minLevel => {
+    const page = await storePage(
+      `<div style="width:380px;background:#3d4450;padding:8px">
+        <a href="https://store.steampowered.com/app/111/" style="display:flex;gap:12px;height:57px;align-items:center;color:#fff">
+          <div><img style="display:block;width:148px;height:57px"></div>
+          <span>Game</span></a></div>`,
+      { cache: { 111: entry(["transl"]) }, settings: { minLevel, blur: false }, language: "de" },
+    );
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      const sign = document.querySelector(".unslop-overlay");
+      const image = document.querySelector("img").getBoundingClientRect();
+      const box = sign.getBoundingClientRect();
+      const shown = [...sign.querySelectorAll(".unslop-level > *, .unslop-tags > *")].filter(
+        element => element.getClientRects().length && !element.hidden,
+      );
+      return {
+        text: shown.map(element => element.textContent.trim()).join("|"),
+        inside: box.left >= image.left && box.right <= image.right,
+      };
+    });
+  };
+  const blurred = await signAt(1);
+  const shown = await signAt(2);
+  assert.ok(blurred.inside, "the sign stays on the capsule");
+  assert.deepEqual(blurred, shown);
+});
+
+test("the placeholder in a hover is as high as the AI info that replaces it", async () => {
+  const page = await storePage(
+    `<a id="a" href="https://store.steampowered.com/app/111/"><img style="width:120px;height:45px"></a>
+    <div id="global_hover" style="position:absolute;top:100px;width:310px;background:#c6d4df;padding:8px">
+      <div id="hover_app_111"><h4 class="hover_title">Game</h4><div class="hover_release">28 May</div></div>
+      <div class="hover_release">1 June</div>
+      <div class="unslop-hoverinfo unslop-hoverinfo-loading"><div class="unslop-hoverinfo-row"><i></i></div></div>
+    </div>`,
+    { cache: { 111: entry(["art", "model"]) } },
+  );
+  await page.hover("#a img");
+  await page.waitForSelector("#hover_app_111 .unslop-hoverinfo");
+  const heights = await page.evaluate(() =>
+    ["#hover_app_111 .unslop-hoverinfo", "#global_hover > .unslop-hoverinfo-loading"].map(
+      selector => document.querySelector(selector).getBoundingClientRect().height,
+    ),
+  );
+  assert.equal(heights[1], heights[0]);
+});
+
+test("a tile's sign sits at the top left, shows only the AI badge and opens on hover", async () => {
+  const page = await storePage(
+    `<a id="t" href="https://store.steampowered.com/app/111/" style="display:block;width:300px;height:140px">
+      <div><img style="display:block;width:300px;height:140px"></div></a>
+    <div style="height:60px"></div><span id="away">x</span>`,
+    { cache: { 111: entry(["transl"]) }, settings: { minLevel: 2 } },
+  );
+  await page.mouse.move(5, 600);
+  await page.waitForTimeout(400);
+  const visibleWidth = () =>
+    page.evaluate(() => {
+      const sign = document.querySelector(".unslop-sign");
+      const image = document.querySelector("img").getBoundingClientRect();
+      const box = sign.getBoundingClientRect();
+      const clip = getComputedStyle(sign.querySelector(".unslop-box")).clipPath;
+      return {
+        top: box.top - image.top,
+        left: box.left - image.left,
+        clip,
+        height: box.height,
+      };
+    });
+  const closed = await visibleWidth();
+  assert.equal(closed.top, 6, "at the top");
+  assert.equal(closed.left, 0, "flush with the left edge");
+  assert.match(closed.clip, /^inset\(0px calc/, "only the badge shows, at full height");
+
+  await page.hover("#t img");
+  await page.waitForTimeout(400);
+  const open = await visibleWidth();
+  assert.match(open.clip, /^inset\(0px\)$/, "opens on hover");
+  assert.equal(open.height, closed.height, "it grows only in width");
+});
+
+test("a sign with a short level and no tags is only as wide as its text", async () => {
+  const page = await storePage(
+    `<a id="t" href="https://store.steampowered.com/app/111/" style="display:block;width:300px;height:140px">
+      <div><img style="display:block;width:300px;height:140px"></div></a>`,
+    { cache: { 111: entry([]) }, settings: { minLevel: 2 }, language: "de" },
+  );
+  await page.hover("#t img");
+  await page.waitForTimeout(400);
+  const gap = await page.evaluate(() => {
+    const box = document.querySelector(".unslop-sign .unslop-box").getBoundingClientRect();
+    const level = document.querySelector(".unslop-sign .unslop-level").getBoundingClientRect();
+    return box.right - level.right;
+  });
+  assert.ok(gap <= 6, `${gap}px of empty space after the level`);
+});
+
+test("a tile's sign moves below Steam's wishlist banner", async () => {
+  const page = await storePage(
+    `<a id="t" href="https://store.steampowered.com/app/111/" style="display:block;position:relative;width:300px;height:140px">
+      <div><img style="display:block;width:300px;height:140px"></div>
+      <div class="ds_flag ds_wishlist_flag" style="position:absolute;left:0;top:14px;height:18px">On wishlist</div></a>`,
+    { cache: { 111: entry(["transl"]) }, settings: { minLevel: 2 } },
+  );
+  await page.waitForTimeout(400);
+  const gap = await page.evaluate(
+    () =>
+      document.querySelector(".unslop-sign").getBoundingClientRect().top -
+      document.querySelector(".ds_flag").getBoundingClientRect().bottom,
+  );
+  assert.equal(gap, 4);
+});
+
+test("Steam's options button moves to the bottom and its banner up, as far from the edges", async () => {
+  // Steam's own rules for the banner and the "..." button, which covers the banner.
+  const steamCss = `<style>
+    .ds_flag { position: absolute; left: 0; top: 14px; height: 18px; font-size: 10px; padding-left: 18px; }
+    .ds_options { position: absolute; top: 0; right: -5px; padding: 5px 5px 0 0; opacity: 0; z-index: 15; }
+    .ds_options > div { position: absolute; right: 4px; width: 30px; height: 15px; }
+    .search_result_row .ds_options { right: auto; left: 35px; }
+  </style>`;
+  const page = await storePage(
+    `${steamCss}<a class="search_result_row ds_flagged" href="https://store.steampowered.com/app/111/" style="display:flex;position:relative;width:600px;height:60px">
+      <div class="search_capsule"><img style="display:block;width:184px;height:60px"></div><span>Game</span>
+      <div class="ds_flag ds_owned_flag">IN LIBRARY</div><div class="ds_options"><div></div></div></a>`,
+    { cache: { 111: entry(["transl"]) }, settings: { minLevel: 2 } },
+  );
+  await page.waitForTimeout(400);
+  const rects = await page.evaluate(() =>
+    Object.fromEntries(
+      [
+        ["button", ".ds_options > div"],
+        ["flag", ".ds_flag"],
+        ["sign", ".unslop-sign"],
+        ["row", "a"],
+      ].map(([name, selector]) => {
+        const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
+        return [name, { top, bottom }];
+      }),
+    ),
+  );
+  assert.ok(rects.button.top >= rects.flag.bottom, "the button is below the banner");
+  assert.equal(rects.flag.top - rects.row.top, 5, "the banner moves up");
+  assert.equal(rects.row.bottom - rects.button.bottom, rects.flag.top - rects.row.top);
+  assert.equal(rects.row.bottom - rects.button.bottom, 5, "at the bottom of the tile");
+  assert.ok(rects.sign.top >= rects.flag.bottom, "the sign is below the banner");
+});

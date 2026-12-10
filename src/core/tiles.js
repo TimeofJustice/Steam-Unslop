@@ -98,12 +98,17 @@ function overlayHostOf(link) {
 export const boundsOf = link => overlayHostOf(link).getBoundingClientRect();
 export const tileAreaOf = link => areaOf(overlayHostOf(link));
 
-const overlayOf = link =>
-  link.querySelector(":scope > .unslop-overlay, :scope > * > .unslop-overlay");
+/* With blurring off the overlay is a small sign in the corner. It then sits on the tile's
+   largest image like the sign of a game that is not blurred, so both look the same whatever the
+   minimum level (in a search row on the capsule, not across the whole row). */
+const blurIsOff = () => document.documentElement.hasAttribute("data-unslop-no-blur");
+const overlayPlaceOf = link => (blurIsOff() ? signHostOf(link, link) : overlayHostOf(link));
+
+const overlayOf = link => link.querySelector(".unslop-overlay:not(.unslop-sign)");
 
 export function isOverlayPlaced(link) {
   const overlay = overlayOf(link);
-  return !!overlay && overlay.parentElement === overlayHostOf(link);
+  return !!overlay && overlay.parentElement === overlayPlaceOf(link);
 }
 
 /* The same game is often linked several times in one card (an image and a strip below it on
@@ -201,6 +206,7 @@ export function unblurTile(link) {
   delete link.dataset.unslopShown;
   delete link.dataset.unslopPlain;
   delete link.dataset.unslopCard;
+  delete link.dataset.unslopSigned;
 }
 
 /* Tiles covered by a hover card cannot offer usable buttons. When hovering shows a card of the
@@ -341,7 +347,7 @@ export function arrangeOverlays(mainLink, onlyIfChanged) {
 
 /* Tags in one line (low tiles, flat rows) that do not fit: the last ones are hidden and "+N"
    stands in for them, with their names as tooltip. The strongest tag stays as long as it fits;
-   in the smallest signs "+N" stands alone. */
+   in small signs "+N" stands alone, and where not even that fits, the tags give way. */
 function fitTags(tagList) {
   tagList.querySelector(".unslop-more")?.remove();
   const tags = [...tagList.children];
@@ -362,6 +368,9 @@ function fitTags(tagList) {
     more.title = hiddenTags.map(tag => tag.textContent).join(", ");
     if (fits()) return;
   }
+
+  // Not even "+N" fits: the tags stay in the tooltip and the reason dialog.
+  more.hidden = true;
 }
 
 // Tiles change size with the page layout, so the tags are fitted again on every resize.
@@ -401,7 +410,7 @@ function overlayTooltip(info, rating) {
 }
 
 // isSign: the small info sign of a shown game instead of the blurred tile's overlay.
-function addOverlay(target, mainLink, mode, isSign = false, host = overlayHostOf(target)) {
+function addOverlay(target, mainLink, mode, isSign = false, host = overlayPlaceOf(target)) {
   const info = mainLink._unslopInfo;
   const appId = mainLink.dataset.unslopId;
   const rating = rateForUser(info);
@@ -438,6 +447,7 @@ function addOverlay(target, mainLink, mode, isSign = false, host = overlayHostOf
     true,
   );
 
+  if (blurIsOff() && host !== target) makePositioned(host);
   host.appendChild(overlay);
   fitTagsOnResize(overlay);
   return overlay;
@@ -458,7 +468,7 @@ function shownCardOf(link) {
     if (linksOtherGame(root, appId)) break;
 
     card = root;
-    twins = [...root.querySelectorAll("a[data-unslop-shown]")].filter(
+    twins = [...root.querySelectorAll("a[data-unslop-shown], a[data-unslop-signed]")].filter(
       other => other.dataset.unslopId === appId,
     );
     root = root.parentElement;
@@ -576,13 +586,37 @@ function placeOverlay(link, overlay, card) {
   });
 }
 
+/* Steam's banners on a tile (wishlist, owned, ...) sit at the top left like the sign. The sign
+   moves below them; Steam places them at a different height on each kind of tile. */
+const SIGN_SELECTOR = ".unslop-sign, html[data-unslop-no-blur] .unslop-overlay";
+const FLAG_GAP = 4;
+
+export function placeSignsBelowFlags() {
+  for (const sign of document.querySelectorAll(SIGN_SELECTOR)) {
+    const host = sign.parentElement;
+    const tile = host.closest("a") || host.parentElement || host;
+    const hostTop = host.getBoundingClientRect().top;
+
+    let top = 0;
+    for (const flag of tile.querySelectorAll(".ds_flag")) {
+      const rect = flag.getBoundingClientRect();
+      if (rect.height) top = Math.max(top, rect.bottom - hostTop + FLAG_GAP);
+    }
+
+    const value = top ? `${Math.round(top)}px` : "";
+    if (sign.style.getPropertyValue("--unslop-top") !== value) {
+      sign.style.setProperty("--unslop-top", value);
+    }
+  }
+}
+
 export function fitOverlaysToArt() {
-  const blurIsOff = document.documentElement.hasAttribute("data-unslop-no-blur");
+  const noBlur = blurIsOff();
 
   for (const link of document.querySelectorAll("a.unslop-blur, a[data-unslop-card]")) {
     const overlay = overlayOf(link);
     const fits =
-      !blurIsOff &&
+      !noBlur &&
       link.classList.contains("unslop-blur") &&
       overlay?.classList.contains("unslop-mode-full") &&
       !overlay.classList.contains("unslop-sign");
@@ -597,7 +631,7 @@ export function refreshOverlays() {
     if (link._unslopInfo) arrangeOverlays(link);
   }
 
-  for (const link of document.querySelectorAll("a[data-unslop-shown]")) {
+  for (const link of document.querySelectorAll("a[data-unslop-shown], a[data-unslop-signed]")) {
     removeInfoSign(link);
     addInfoSign(link);
   }

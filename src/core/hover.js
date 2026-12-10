@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { rateForUser, shouldBlur } from "./settings.js";
-import { addClass, appIdOf, isVisible, removeClass } from "./dom.js";
+import { addClass, appIdOf, isVisible, removeClass, toggleClass } from "./dom.js";
 import { cachedEntry, fetchRating } from "./cache.js";
 import {
   arrangeOverlays,
@@ -56,8 +56,15 @@ function undecorate(popover) {
   delete popover.dataset.unslopWait;
 }
 
-// Rating still loading: keep the images blurred and decorate once it has arrived.
-function decorateWhileLoading(popover, appId) {
+function insertInfoBox(popover, name, infoBox) {
+  const titleElement = titleElementOf(popover, name);
+  if (titleElement) titleElement.after(infoBox);
+  else popover.prepend(infoBox);
+}
+
+/* Rating still loading: keep the images blurred and hold the info's place with an empty box of
+   the same height, so the popover does not jump once it has arrived. */
+function decorateWhileLoading(popover, appId, name) {
   if (popover.dataset.unslopHover === appId && popover.dataset.unslopWait) return;
 
   undecorate(popover);
@@ -65,11 +72,18 @@ function decorateWhileLoading(popover, appId) {
   popover.dataset.unslopWait = "1";
   addClass(popover, "unslop-hoverblur");
 
+  const placeholder = document.createElement("div");
+  placeholder.className = "unslop-hoverinfo unslop-hoverinfo-loading";
+  placeholder.innerHTML = '<div class="unslop-hoverinfo-row"><i></i></div>';
+  insertInfoBox(popover, name, placeholder);
+
   fetchRating(appId).then(decorateHovers);
 }
 
 function titleElementOf(popover, name) {
-  const knownTitle = popover.querySelector(".hover_release, .hover_title");
+  // Below the release date, where Steam's own boxes start.
+  const knownTitle =
+    popover.querySelector(".hover_release") || popover.querySelector(".hover_title");
   if (knownTitle || !name) return knownTitle;
 
   return [...popover.querySelectorAll("*")].find(
@@ -79,38 +93,45 @@ function titleElementOf(popover, name) {
 
 function decorate(popover, appId, name) {
   const entry = cachedEntry(appId);
-  if (!entry) return decorateWhileLoading(popover, appId);
-  if (!(entry.ai && shouldBlur(entry, appId))) return undecorate(popover);
+  if (!entry) return decorateWhileLoading(popover, appId, name);
+  if (!entry.ai) return undecorate(popover);
+
+  // Every AI game shows its info; only the images of games that are blurred are blurred here too.
+  const blur = shouldBlur(entry, appId) && !isRevealed(appId);
 
   const alreadyDecorated =
     popover.dataset.unslopHover === appId && popover.querySelector(".unslop-hoverinfo");
-  if (alreadyDecorated) return;
+  if (alreadyDecorated) {
+    toggleClass(popover, "unslop-hoverblur", blur);
+    return;
+  }
 
   undecorate(popover);
   popover.dataset.unslopHover = appId;
-  addClass(popover, "unslop-hoverblur");
+  if (blur) addClass(popover, "unslop-hoverblur");
 
+  // Built like Steam's review box in the same popover.
   const infoBox = document.createElement("div");
   infoBox.className = "unslop-hoverinfo";
-  infoBox.innerHTML = ratingInfoHTML(rateForUser(entry), entry.tags);
-
-  const titleElement = titleElementOf(popover, name);
-  if (titleElement) titleElement.after(infoBox);
-  else popover.prepend(infoBox);
+  infoBox.innerHTML = `<div class="unslop-hoverinfo-row">${ratingInfoHTML(rateForUser(entry), entry.tags)}</div>`;
+  insertInfoBox(popover, name, infoBox);
 }
 
-// "Show" on a tile or a medium reveals the game everywhere on the page, its previews too.
+// "Show" on a tile or a medium reveals the game everywhere on the page, its previews too; their
+// info stays.
 const isRevealed = appId =>
   revealedAppIds.has(appId) || (hovered?.appId === appId && !!hovered.link.dataset.unslopShown);
 
-export function undecorateRevealed(appId) {
+export function unblurRevealedHovers(appId) {
   for (const popover of document.querySelectorAll("[data-unslop-hover]")) {
-    if (popover.dataset.unslopHover === appId) undecorate(popover);
+    if (popover.dataset.unslopHover === appId) removeClass(popover, "unslop-hoverblur");
   }
 }
 
+/* Steam keeps the popovers and preview panes of its own markup and only hides them. A known game's
+   stays decorated while hidden, so its info is there at once when it shows again. */
 function updatePopover(popover, appId) {
-  if (isVisible(popover) && !isRevealed(appId)) decorate(popover, appId);
+  if (isVisible(popover) || cachedEntry(appId)) decorate(popover, appId);
   else undecorate(popover);
 }
 
@@ -143,7 +164,7 @@ function unknownPopovers() {
 
 // Whether a popover without stable markup belongs to the hovered game.
 function belongsToHover(popover, hover, allPopovers) {
-  if (!hover || isRevealed(hover.appId) || !hover.name) return false;
+  if (!hover || !hover.name) return false;
   if (!isVisible(popover) || popover.contains(hover.link) || hover.link.contains(popover)) {
     return false;
   }
@@ -175,7 +196,8 @@ export function decorateHovers() {
     const needsArranging =
       mainLink._unslopPlain?.length && mainLink._unslopInfo && !mainLink.dataset.unslopShown;
     if (needsArranging) arrangeOverlays(mainLink, true);
-    if (hover.link.dataset.unslopShown) placeInfoSigns(hover.link);
+    const hasSign = hover.link.dataset.unslopShown || hover.link.dataset.unslopSigned;
+    if (hasSign) placeInfoSigns(hover.link);
   }
 
   const popovers = unknownPopovers();
@@ -186,8 +208,7 @@ export function decorateHovers() {
     }
 
     const decoratedFor = popover.dataset.unslopHover;
-    const isStale =
-      !hover || decoratedFor !== hover.appId || !isVisible(popover) || isRevealed(decoratedFor);
+    const isStale = !hover || decoratedFor !== hover.appId || !isVisible(popover);
     if (decoratedFor && isStale) undecorate(popover);
   }
 

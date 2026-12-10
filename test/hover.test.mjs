@@ -55,11 +55,61 @@ for (const withId of [true, false]) {
     hover(w, "#r2 .tab_item_name");
     await sleep(400);
     assert.ok(!p2.querySelector(".unslop-hoverinfo"));
-    assert.ok(!p1.closest(".unslop-hoverblur"), "previous preview is cleaned up");
+    assert.ok(!p2.closest(".unslop-hoverblur"));
+    if (!withId) {
+      // Without an id the info sits on the shared container, which now shows another game.
+      assert.ok(!p1.closest(".unslop-hoverblur"), "previous preview is cleaned up");
+      return;
+    }
+    assert.equal(
+      p1.querySelectorAll(".unslop-hoverinfo").length,
+      1,
+      "the hidden pane keeps its info",
+    );
+
+    p2.style.display = "none";
+    p1.style.display = "block";
+    assert.equal(
+      p1.querySelectorAll(".unslop-hoverinfo").length,
+      1,
+      "there at once when shown again",
+    );
+    assert.ok(p1.closest(".unslop-hoverblur"));
   });
 }
 
-test("Show on a tab list row also reveals its preview pane right away", async () => {
+test("a classic hover keeps its info while hidden, and holds its place while the rating loads", async () => {
+  const w = page({
+    html: `
+    <a id="a" href="https://store.steampowered.com/app/111/"><img src="a.jpg"></a>
+    <a id="b" href="https://store.steampowered.com/app/222/"><img src="b.jpg"></a>
+    <div id="global_hover" style="position:absolute"><div id="global_hover_content">
+      <div id="hover_app_111" style="display:none"><h4 class="hover_title">Cheap Car Repair</h4><div class="hover_release">28 May</div></div>
+      <div id="hover_app_222" style="display:none"><h4 class="hover_title">Zed Zone</h4><div class="hover_release">1 June</div></div>
+    </div></div>`,
+  });
+  await start(w, { 111: entry(["voice"], { name: "Cheap Car Repair" }) });
+  const d = w.document;
+  hover(w, "#a img");
+  await sleep(200);
+  const info = d.querySelector("#hover_app_111 .unslop-hoverinfo");
+  assert.ok(info, "decorated before Steam shows it");
+  assert.ok(!info.querySelector(".unslop-hoverinfo-title"), "no extra heading");
+  assert.equal(info.previousElementSibling.className, "hover_release");
+
+  d.querySelector("#hover_app_222").style.display = "block";
+  hover(w, "#b img");
+  await sleep(150);
+  const placeholder = d.querySelector("#hover_app_222 .unslop-hoverinfo");
+  assert.ok(
+    placeholder?.classList.contains("unslop-hoverinfo-loading"),
+    "a placeholder while loading",
+  );
+  assert.equal(placeholder.previousElementSibling.className, "hover_release");
+  assert.equal(d.querySelector("#hover_app_111 .unslop-hoverinfo"), info, "the hidden one stays");
+});
+
+test("Show on a tab list row also unblurs its preview pane right away, its info stays", async () => {
   const w = page({
     url: "https://store.steampowered.com/",
     html: `
@@ -79,9 +129,10 @@ test("Show on a tab list row also reveals its preview pane right away", async ()
 
   d.querySelector('#r1 [data-tile-action="show"]').click();
   await sleep(50);
-  assert.equal(d.querySelectorAll(".unslop-hoverblur, .unslop-hoverinfo").length, 0);
+  assert.equal(d.querySelectorAll(".unslop-hoverblur").length, 0, "the preview is sharp");
+  assert.ok(d.querySelector(".unslop-hoverinfo"), "its AI info stays");
 
   // Later checks while the row is still hovered keep it revealed.
   await sleep(1300);
-  assert.equal(d.querySelectorAll(".unslop-hoverblur, .unslop-hoverinfo").length, 0);
+  assert.equal(d.querySelectorAll(".unslop-hoverblur").length, 0);
 });

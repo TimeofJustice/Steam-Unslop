@@ -1361,18 +1361,20 @@ html[data-unslop-page] body > *:not(.unslop-modal) {
   filter: blur(12px) grayscale(0.6) !important;
   clip-path: inset(0) !important;
 }
+/* Looks like Steam's review box in the same popover (.hover_review_summary): a title line, then
+   the level and tags. On the light classic hover the box is a mid tone, so the grey of
+   "Unclear" and "Left out" is lightened there. */
 .unslop-hoverinfo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 6px 0;
-  padding: 5px 8px;
-  /* Solid, as Steam's game hover is light: the level colors are made for dark ground. */
-  background: var(--u-surface);
-  border-radius: var(--u-radius);
-  color: var(--u-text);
-  font-size: 12px;
+  display: block;
+  margin: 6px 0 10px;
+  padding: 4px;
+  background: rgba(38, 54, 69, 0.6);
+  border-radius: 2px;
+  color: #c6d4df;
+  font:
+    12px Arial,
+    Helvetica,
+    sans-serif;
   line-height: normal;
   text-align: left;
 }
@@ -1381,13 +1383,43 @@ html[data-unslop-page] body > *:not(.unslop-modal) {
   box-sizing: border-box;
   max-width: 100%;
 }
+.unslop-hoverinfo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+/* Placeholder while the rating loads, as high as one line of level and tags. */
+.unslop-hoverinfo-loading i {
+  display: block;
+  width: 45%;
+  height: 17px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.unslop-hoverinfo .lvl-0 {
+  color: #e3eaef;
+}
+.unslop-hoverinfo .unslop-meter.lvl-0 i {
+  background: rgba(227, 234, 239, 0.35);
+}
+.unslop-hoverinfo .unslop-ai {
+  background: rgba(0, 0, 0, 0.3);
+}
+.unslop-hoverinfo .unslop-unsure {
+  color: #e3eaef;
+  border-color: rgba(227, 234, 239, 0.6);
+}
 .unslop-hoverinfo .unslop-tags {
   justify-content: flex-start;
 }
+/* Like Steam's tags below it. */
 .unslop-hoverinfo .unslop-tags em {
-  font-size: 10px;
-  line-height: 16px;
-  padding: 0 5px;
+  font-size: 11px;
+  line-height: 17px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.3);
 }
 
 /* ---------- Motion and small screens ---------- */
@@ -1471,7 +1503,9 @@ html[data-unslop-no-blur]
   inset: 6px auto auto 6px !important;
   width: auto !important;
   height: auto !important;
-  max-width: calc(100% - 52px);
+  /* Room for Steam's corner buttons on large images; small ones such as the capsules in the
+     search suggestions have none, there the sign may take nearly the whole width. */
+  max-width: max(calc(100% - 52px), min(calc(100% - 12px), 160px));
   min-width: min(80px, calc(100% - 12px));
   container-type: normal;
   background: rgba(23, 26, 33, 0.88);
@@ -1484,25 +1518,37 @@ html[data-unslop-no-blur]
   height: auto;
   min-width: 0;
   max-width: 100%;
-  gap: 6px;
-  padding: 3px 6px;
+  gap: 5px;
+  padding: 3px 5px;
 }
 /* One fixed line height for everything in the sign: "normal" depends on how the system renders
    the font, and a taller level line made the sign look uneven. */
 :is(html[data-unslop-no-blur] :is(.unslop-overlay, .unslop-mediainfo), .unslop-sign) .unslop-level {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 4px;
   line-height: 16px;
 }
 :is(html[data-unslop-no-blur] :is(.unslop-overlay, .unslop-mediainfo), .unslop-sign)
   .unslop-level
   b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 16px;
 }
 :is(html[data-unslop-no-blur] :is(.unslop-overlay, .unslop-mediainfo), .unslop-sign) .unslop-box {
-  padding: 3px 6px;
+  padding: 3px 5px;
   line-height: 16px;
 }
+/* The tags give way first, the level only when no tag is left; an empty tag list takes no gap. */
+:is(html[data-unslop-no-blur] :is(.unslop-overlay, .unslop-mediainfo), .unslop-sign)
+  .unslop-tags:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
 :is(html[data-unslop-no-blur] :is(.unslop-overlay, .unslop-mediainfo), .unslop-sign) .unslop-tags {
+  flex: 0 100 auto;
   flex-wrap: nowrap;
   justify-content: flex-start;
   min-width: 0;
@@ -1520,6 +1566,94 @@ html[data-unslop-no-blur]
 :is(html[data-unslop-no-blur] :is(.unslop-overlay, .unslop-mediainfo), .unslop-sign) .unslop-btns,
 html[data-unslop-no-blur] .unslop-mode-actions {
   display: none;
+}
+
+/* On tiles the sign sits flush with the image's left edge near the bottom, clear of Steam's
+   wishlist and discount banners at the top. Closed it is only a small square AI badge in the
+   level's color with a shadow, like Steam's wishlist banner, and slides open to the right on hover;
+   its height stays. Only the visible part is cut, the layout stays, so the tags keep their fitted
+   width. The box is cut and the sign casts the shadow, as a cut element loses its own shadow. */
+:is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign) {
+  /* Below Steam's own banners such as the wishlist one; placeSignsBelowFlags sets the top. */
+  inset: var(--unslop-top, 6px) auto auto 0 !important;
+  /* As wide as its content: a short level without tags leaves no empty space. */
+  min-width: 0;
+  border-radius: 0;
+  background: none;
+  filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.9));
+  pointer-events: none;
+}
+:is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign) .unslop-box {
+  padding: 1px 5px 1px 0;
+  background: rgba(23, 26, 33, 0.92);
+  pointer-events: auto;
+  clip-path: inset(0 calc(100% - 18px) 0 0);
+  transition: clip-path 0.18s ease-out;
+}
+a:is(:hover, :focus-visible)
+  :is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign)
+  .unslop-box,
+:hover > :is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign) .unslop-box {
+  clip-path: inset(0);
+}
+/* Tags and the "?" a little smaller than the level, so they do not fill the sign's height. */
+:is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign) .unslop-tags em {
+  font-size: 9px;
+  line-height: 13px;
+  padding: 0 4px;
+}
+:is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign) .unslop-unsure {
+  font-size: 9px;
+  line-height: 11px;
+  padding: 0 3px;
+}
+/* The badge fills the sign's full height, so the closed sign is just the colored badge. */
+:is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign) .unslop-ai {
+  flex: none;
+  width: 18px;
+  margin: -1px 0;
+  padding: 1px 0;
+  border-radius: 0;
+  line-height: 16px;
+  text-align: center;
+  color: #10161d;
+  background: var(--u-none);
+}
+:is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign)
+  .unslop-level:has(> .lvl-1)
+  > .unslop-ai {
+  background: var(--u-low);
+}
+:is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign)
+  .unslop-level:has(> .lvl-2)
+  > .unslop-ai {
+  background: var(--u-mid);
+}
+:is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign)
+  .unslop-level:has(> .lvl-3)
+  > .unslop-ai {
+  background: var(--u-high);
+}
+/* Steam's "..." options button sits at the top and covers its own banners there; it moves to the
+   bottom of the tile, and the banners move up into its place, as far from the top as the button
+   is from the bottom. The sign below them follows. */
+.ds_options ~ .ds_flag,
+.ds_flag:has(~ .ds_options) {
+  top: 5px !important;
+}
+.ds_options {
+  top: auto !important;
+  bottom: 0 !important;
+  padding: 0 5px 5px 0 !important;
+}
+.ds_options > div {
+  bottom: 5px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(html[data-unslop-no-blur] .unslop-overlay, .unslop-sign) .unslop-box {
+    transition: none;
+  }
 }
 
 /* ---------- Behavior switches in the settings ---------- */
