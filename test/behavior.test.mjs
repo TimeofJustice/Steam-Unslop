@@ -305,3 +305,36 @@ test("carousel slides with background art are blurred, also before their art is 
   assert.ok(w.document.getElementById("s111").classList.contains("unslop-blur"));
   assert.ok(w.document.getElementById("s222").classList.contains("unslop-blur"));
 });
+
+test("AI games that are not blurred keep a small sign with their level", async () => {
+  const tiles = [111, 222, 333]
+    .map(
+      id =>
+        `<div><a id="t${id}" data-r="0,0,300,140" href="https://store.steampowered.com/app/${id}/"><img src="a.jpg"></a></div>`,
+    )
+    .join("");
+  const w = page({ html: tiles });
+  await start(w, {
+    111: entry(["transl"], { name: "Low" }),
+    222: entry(["art"], { name: "Art only" }),
+    333: entry(["live"], { name: "High" }),
+  });
+  w.SteamUnslop.applySettings({ minLevel: 3, ignoreTags: ["art"] });
+  await sleep(100);
+  const d = w.document;
+  const signOf = id => d.querySelector(`#t${id}`).parentElement.querySelector(".unslop-sign");
+
+  for (const id of [111, 222]) {
+    assert.ok(!d.querySelector(`#t${id}`).classList.contains("unslop-blur"), `${id} not blurred`);
+    assert.ok(signOf(id), `${id} keeps its sign`);
+  }
+  assert.ok(d.querySelector("#t333").classList.contains("unslop-blur"), "a high game is blurred");
+  assert.ok(!signOf(333), "a blurred game has its overlay, no sign");
+
+  // Lowering the minimum level blurs the low game again, without its sign.
+  w.SteamUnslop.applySettings({ minLevel: 0, ignoreTags: ["art"] });
+  await sleep(100);
+  assert.ok(d.querySelector("#t111").classList.contains("unslop-blur"));
+  assert.ok(!signOf(111));
+  assert.ok(signOf(222), "a game whose kinds of use are all left out keeps its sign");
+});

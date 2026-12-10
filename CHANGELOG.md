@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.0.3
+
+- AI games that are not blurred, because their level is below the minimum, all their kinds of
+  use are left out or they are always shown, keep the small AI sign with their level on their
+  tiles, so their AI use stays in sight. Steam's game hover shows the info for them too, without
+  blurring.
+- The sign on tiles sits flush with the image's left edge at the top, below Steam's own banners
+  such as the wishlist one. Closed it is only a small, square AI badge in the level's color with
+  a shadow, like the wishlist banner; on hover it slides open to the right with level and tags,
+  without growing in height.
+- Steam's "..." options button moves to the bottom of the tile. At the top it covered Steam's
+  own wishlist and library banners; they move up into its place, as far from the top as the
+  button is from the bottom.
+- The sign also moves below Steam's newer banners, such as the wishlist one in the search
+  suggestions, which have no stable class name. Those banners move up the same way, and folded
+  they are as wide as the folded sign.
+- Wishlist: the trailer on hover is no longer moved up by the sign, and the sign sits on the
+  trailer's corner while it plays.
+- With blurring off, a game's sign looks the same whatever the minimum level: it always sits on
+  the capsule, also in search rows and suggestions, instead of reaching over the title.
+- The sign in the search suggestions shows its whole level; tags give way first.
+- The AI info in Steam's game hover looks like Steam's review box, without an extra heading. It
+  stays once loaded, so it is there at once when the hover opens again, and an empty box holds
+  its place while the rating loads, so the hover no longer jumps.
+- Millennium: settings are saved again. The plugin config and the store's own copy carry the
+  time they were saved, and the newer one wins, so a config that could not be written no longer
+  undoes a change.
+
 ## 2.0.2
 
 - The main carousel of the store front is blurred again; Steam now shows its art as background

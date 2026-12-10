@@ -63,6 +63,7 @@ import {
   arrangeOverlays,
   blurTile,
   fitOverlaysToArt,
+  placeSignsBelowFlags,
   hasCapsuleImage,
   hoverTileShapes,
   isHoverTile,
@@ -122,7 +123,26 @@ function settleTile(link, info) {
   removeClass(link, "unslop-wait");
   unblurCard(link);
 
-  if (info && link.isConnected && shouldBlur(info, link.dataset.unslopId)) blurTile(link, info);
+  if (!info || !link.isConnected) return;
+  if (shouldBlur(info, link.dataset.unslopId)) blurTile(link, info);
+  else signTile(link, info);
+}
+
+/* AI games that are not blurred (below the minimum level, their kinds of use left out, always
+   shown) keep the small sign of a shown game, so their AI use stays in sight. */
+function signTile(link, entry) {
+  if (link.dataset.unslopPlain) return;
+
+  link.dataset.unslopSigned = "1";
+  link._unslopInfo = entry;
+  addInfoSign(link);
+}
+
+function unsignTile(link) {
+  if (!link.dataset.unslopSigned) return;
+
+  delete link.dataset.unslopSigned;
+  removeInfoSign(link);
 }
 
 function waitForRating(link) {
@@ -177,11 +197,11 @@ const hasLostDimming = link =>
   );
 
 // Repairs a known tile after the page re-rendered parts of it.
-// A shown game keeps its sign while it counts as AI; a raised minimum level removes it.
-function updateInfoSign(link, entry, appId) {
+// A shown game keeps its sign as long as it discloses AI, whatever the settings.
+function updateInfoSign(link, entry) {
   if (link.dataset.unslopPlain) return;
 
-  if (entry?.ai && shouldBlur(entry, appId)) {
+  if (entry?.ai) {
     link._unslopInfo = entry;
     addInfoSign(link);
   } else {
@@ -196,7 +216,7 @@ function restoreTile(link, appId) {
     return settleTile(link, entry.ai ? entry : null);
   }
 
-  if (link.dataset.unslopShown) return updateInfoSign(link, entry, appId);
+  if (link.dataset.unslopShown) return updateInfoSign(link, entry);
 
   tileGroupOf(link).forEach(restoreClasses);
 
@@ -205,8 +225,20 @@ function restoreTile(link, appId) {
   const isShown = !!link.dataset.unslopShown;
   const blur = !!entry?.ai && shouldBlur(entry, appId);
 
-  // The minimum level was raised above this game's rating.
-  if (!blur && isBlurred && !isPlainMember) return unblurTileGroup(link);
+  // Not blurred (any more): an AI game keeps or gets its sign.
+  if (!blur && !isPlainMember && !link.classList.contains("unslop-wait")) {
+    if (isBlurred) unblurTileGroup(link);
+    if (entry?.ai) signTile(link, entry);
+    else unsignTile(link);
+    return;
+  }
+
+  // The settings changed so that a signed game is blurred now.
+  if (blur && link.dataset.unslopSigned) {
+    unsignTile(link);
+    blurTile(link, entry);
+    return;
+  }
 
   const overlayIsMissing = !tileGroupOf(link).some(isOverlayPlaced);
   if (blur && !isShown && !isPlainMember && overlayIsMissing) {
@@ -241,13 +273,14 @@ function scanLink(link, pageAppId) {
 
   if (revealedAppIds.has(appId)) {
     link.dataset.unslopShown = "1";
-    updateInfoSign(link, cachedTileEntry(appId), appId);
+    updateInfoSign(link, cachedTileEntry(appId));
     return;
   }
 
   const entry = cachedTileEntry(appId);
   if (!entry) waitForRating(link);
   else if (entry.ai && shouldBlur(entry, appId)) blurTile(link, entry);
+  else if (entry.ai) signTile(link, entry);
 }
 
 export function scan() {
@@ -256,6 +289,7 @@ export function scan() {
 
   checkWaitingTiles();
   fitOverlaysToArt();
+  placeSignsBelowFlags();
   scanMedia();
   ensureNavButton();
   countPageForStar();
