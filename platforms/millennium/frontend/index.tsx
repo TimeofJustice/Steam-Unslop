@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { STRINGS } from "./strings.generated";
 
 // The blurring runs in webview/preload.ts. This settings panel shares the settings with the store
-// pages through Millennium's plugin config.
-const PLUGIN_NAME = "steam-unslop";
+// pages through Millennium's plugin config. Its calls with a key name this plugin's own config;
+// Millennium read a plugin name in front as the key and stored the key as the value.
 const CONFIG_KEY = "settings";
 
 const clientLanguage = (document.documentElement.lang || navigator.language || "").toLowerCase();
@@ -29,8 +29,9 @@ function SettingsPanel() {
 
   useEffect(() => {
     pluginConfig
-      .get<Settings>(PLUGIN_NAME, CONFIG_KEY)
-      .then(saved => setSettings(saved || {}))
+      .get<Settings>(CONFIG_KEY)
+      // Older versions stored the key name here instead of the settings.
+      .then(saved => setSettings(saved && typeof saved === "object" ? saved : {}))
       .catch(() => setSettings({}));
   }, []);
 
@@ -42,7 +43,7 @@ function SettingsPanel() {
     const nextSettings = { ...settings, ...change, savedAt: Date.now() };
     setSettings(nextSettings);
     pluginConfig
-      .set(PLUGIN_NAME, CONFIG_KEY, nextSettings)
+      .set(CONFIG_KEY, nextSettings)
       .catch(error => console.warn("Steam Unslop: settings not saved", error));
   };
 

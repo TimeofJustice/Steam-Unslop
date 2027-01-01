@@ -1,6 +1,6 @@
 {
   "name": "steam-unslop",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "private": true,
   "type": "module",
   "description": "Blurs Steam store games that disclose AI-generated content and rates how AI was used.",
@@ -28,7 +28,7 @@
     "eslint": "9.39.5",
     "gifenc": "1.0.3",
     "globals": "17.14.0",
-    "jsdom": "24.1.3",
+    "jsdom": "29.1.1",
     "playwright": "1.57.0",
     "pngjs": "7.0.0",
     "prettier": "3.9.10"

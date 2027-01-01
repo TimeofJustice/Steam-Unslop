@@ -10,7 +10,7 @@ const CACHE_KEY = "unslopCache";
 const SETTINGS_KEY = "unslopSettings";
 
 // The settings live in Millennium's plugin config, shared with the panel in Millennium's settings.
-const PLUGIN_NAME = "steam-unslop";
+// Calls with a key name this plugin's own config, see frontend/index.tsx.
 const CONFIG_KEY = "settings";
 
 type Cache = Record<string, { t: number }>;
@@ -53,9 +53,17 @@ const settingsOrNull = (value: unknown): StoredSettings | null =>
     ? (value as StoredSettings)
     : null;
 
+/* On the first store page after the library the plugin bridge sometimes never answers; the
+   local copy is used then, and later changes still arrive through subscribePluginConfig. */
+const PLUGIN_CONFIG_TIMEOUT = 2000;
+
 async function loadPluginSettings(): Promise<StoredSettings | null> {
+  const timeout = new Promise<null>(resolve =>
+    setTimeout(() => resolve(null), PLUGIN_CONFIG_TIMEOUT),
+  );
   try {
-    return settingsOrNull(await pluginConfig.get(PLUGIN_NAME, CONFIG_KEY));
+    const value = await Promise.race([pluginConfig.get(CONFIG_KEY), timeout]);
+    return settingsOrNull(value);
   } catch {
     return null;
   }
@@ -74,7 +82,7 @@ function saveSettings(value: unknown) {
   saveLocal(SETTINGS_KEY, stamped);
 
   pluginConfig
-    .set(PLUGIN_NAME, CONFIG_KEY, stamped)
+    .set(CONFIG_KEY, stamped)
     .catch(error => console.warn("Steam Unslop: settings not saved to the plugin config", error));
 }
 
@@ -109,7 +117,7 @@ export default async function main() {
 
   // Changes made in the settings panel.
   try {
-    subscribePluginConfig(PLUGIN_NAME, (key: string, value: unknown) => {
+    subscribePluginConfig((key: string, value: unknown) => {
       if (key === CONFIG_KEY) steamUnslop.applyStored(SETTINGS_KEY, value);
     });
   } catch {

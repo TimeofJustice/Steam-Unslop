@@ -470,22 +470,35 @@ export async function start(adapter) {
   const hasSessionSettings = loadSessionSettings();
   loadSessionHoverShapes();
 
+  /* Storage that fails or never answers (e.g. the Steam client's plugin bridge on the first store
+     page after the library) must not keep the page held or stop the plugin; it then works with
+     what it has and the stored state joins once it arrives. */
   const pageAppId = currentAppId();
-  if (pageAppId) await handleGamePage(pageAppId, hasSessionSettings);
-
-  delete document.documentElement.dataset.unslopHoldPage;
+  try {
+    if (pageAppId) await handleGamePage(pageAppId, hasSessionSettings);
+  } catch (error) {
+    console.warn("Steam Unslop: game page not checked", error);
+  } finally {
+    delete document.documentElement.dataset.unslopHoldPage;
+  }
   scan();
-
-  await loadPersistentState();
-  flushSessionCache();
-  scan();
-  showWishlistOverview();
 
   addEventListener("pagehide", () => {
     flushSessionCache();
     flushPersistentCache();
   });
   observePage();
+
+  try {
+    await loadPersistentState();
+  } catch (error) {
+    console.warn("Steam Unslop: stored state not loaded", error);
+    // Ratings wait for the stored cache; without it they are fetched.
+    markPersistentCacheLoaded();
+  }
+  flushSessionCache();
+  scan();
+  showWishlistOverview();
 }
 
 // Wrappers forward storage changes made by other tabs (results, rate limits, settings).
