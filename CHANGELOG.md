@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.4
+
+- Millennium: the plugin no longer waits for a plugin config that does not answer; it then uses
+  its own copy of the settings. Storage that fails or hangs no longer keeps a page held or stops
+  the plugin.
+- Millennium: the settings panel and the store pages share their settings again. Millennium
+  stored the config key as the value instead of the settings, so changes in the panel never reached
+  the store pages and the panel showed the defaults.
+
 ## 2.0.3
 
 - AI games that are not blurred, because their level is below the minimum, all their kinds of

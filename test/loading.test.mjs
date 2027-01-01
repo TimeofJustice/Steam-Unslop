@@ -97,3 +97,39 @@ test("game page stays hidden until the gate has decided", async () => {
   assert.ok(!root.hasAttribute("data-unslop-hold-page"));
   assert.ok(root.hasAttribute("data-unslop-page"));
 });
+
+// The Steam client's plugin bridge sometimes never answers on the first store page.
+test("storage that never answers does not stop the plugin from watching the page", async () => {
+  const w = page({ html: `<div id="list"></div>` });
+  w.SteamUnslop.hold();
+  w.SteamUnslop.start({ load: () => new Promise(() => {}), save() {}, remove() {} });
+  await sleep(50);
+
+  w.document.querySelector("#list").innerHTML =
+    `<a id="late" data-r="0,0,300,140" href="https://store.steampowered.com/app/111/"><img src="a.jpg"></a>`;
+  await sleep(1500);
+  assert.equal(
+    w.document.querySelector("#late").dataset.unslopId,
+    "111",
+    "a new tile is picked up",
+  );
+});
+
+test("storage that fails still opens the game page and watches the page", async () => {
+  const w = page({
+    url: "https://store.steampowered.com/app/123/",
+    html: `<div id="appHubAppName">T</div>${disclosure("AI art.")}<div id="list"></div>`,
+  });
+  w.SteamUnslop.hold();
+  const failing = { load: async () => Promise.reject(new Error("bridge")), save() {}, remove() {} };
+  const warn = w.console.warn;
+  w.console.warn = () => {};
+  await w.SteamUnslop.start(failing);
+  w.console.warn = warn;
+
+  assert.ok(!w.document.documentElement.hasAttribute("data-unslop-hold-page"), "the page shows");
+  w.document.querySelector("#list").innerHTML =
+    `<a id="late" data-r="0,0,300,140" href="https://store.steampowered.com/app/111/"><img src="a.jpg"></a>`;
+  await sleep(1500);
+  assert.equal(w.document.querySelector("#late").dataset.unslopId, "111");
+});
